@@ -69,3 +69,5 @@ go.work
 
 # Environment files
 .env
+/worktrees/
+/graphify-out/
