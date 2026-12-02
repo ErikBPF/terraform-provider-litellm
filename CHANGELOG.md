@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-02
+
 ### Added
 
 - **model**: Allow `litellm_model.mode = "decisions"` for decision models that LiteLLM serves on `/v1/decisions` and `/v1/systemone` (for example the OpenRouter `typesafe/jev-1.14` model).
