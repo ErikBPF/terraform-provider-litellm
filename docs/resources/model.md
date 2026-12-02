@@ -137,6 +137,7 @@ The following arguments are supported:
   * `audio_speech`
   * `rerank`
   * `responses`
+  * `decisions`
 
 * `tpm` - (Optional) integer. Tokens per minute limit for this model.
 
