@@ -186,6 +186,7 @@ func resourceLiteLLMModel() *schema.Resource {
 					"audio_speech",
 					"rerank",
 					"responses",
+					"decisions",
 				}, false),
 			},
 			"input_cost_per_million_tokens": {
