@@ -156,7 +156,11 @@ The following arguments are supported:
 
 * `input_cost_per_million_tokens` - (Optional) float. Cost per million input tokens. The provider converts this to a per-token cost sent to the API.
 
-* `cache_read_input_cost_per_million_tokens` - (Optional) float. Cost per million cached input tokens. The provider converts this to `model_info.cache_read_input_token_cost`.
+* `cache_read_input_cost_per_million_tokens` - (Optional) float. Cost per million cached input tokens. The provider divides by one million to obtain `cache_read_input_token_cost`.
+
+* `input_cost_per_character` - (Optional) float. Cost per input character for speech synthesis. For example, $16 per million characters is `0.000016`.
+
+  The provider sends cache-read and character rates in both `litellm_params` and `model_info`. Refresh prefers runtime parameters and falls back to metadata for older proxies. If both omit a configured positive rate, the next plan restores it. Review these price changes before applying an upgrade because they affect budget consumption.
 
 * `output_cost_per_million_tokens` - (Optional) float. Cost per million output tokens. The provider converts this to a per-token cost sent to the API.
 

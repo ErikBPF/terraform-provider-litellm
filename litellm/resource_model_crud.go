@@ -1,6 +1,7 @@
 package litellm
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -89,6 +90,11 @@ func configuredModelBool(d *schema.ResourceData, name string) *bool {
 }
 
 func configuredModelFloat(d *schema.ResourceData, name string) *float64 {
+	// SDKv2 may return a computed zero on update even when the price was omitted.
+	raw := d.GetRawConfig()
+	if raw.IsKnown() && !raw.IsNull() && raw.Type().HasAttribute(name) && raw.GetAttr(name).IsNull() {
+		return nil
+	}
 	if !modelFieldConfigured(d, name) {
 		return nil
 	}
@@ -303,9 +309,15 @@ func createOrUpdateModel(d *schema.ResourceData, m interface{}, isUpdate bool) e
 	if credentialName := d.Get("litellm_credential_name").(string); credentialName != "" {
 		litellmParams["litellm_credential_name"] = credentialName
 	}
+	// LiteLLM registers runtime prices from litellm_params. Keep model_info for older readers.
+	characterCost := configuredModelFloat(d, "input_cost_per_character")
+	if characterCost != nil {
+		litellmParams["input_cost_per_character"] = *characterCost
+	}
 	cacheReadInputCost := configuredModelFloat(d, "cache_read_input_cost_per_million_tokens")
 	if cacheReadInputCost != nil {
 		*cacheReadInputCost /= 1000000.0
+		litellmParams["cache_read_input_token_cost"] = *cacheReadInputCost
 	}
 
 	modelReq := ModelRequest{
@@ -325,7 +337,7 @@ func createOrUpdateModel(d *schema.ResourceData, m interface{}, isUpdate bool) e
 			SupportsReasoning:       configuredModelBool(d, "supports_reasoning"),
 			SupportsFunctionCalling: configuredModelBool(d, "supports_function_calling"),
 			SupportsVision:          configuredModelBool(d, "supports_vision"),
-			InputCostPerCharacter:   configuredModelFloat(d, "input_cost_per_character"),
+			InputCostPerCharacter:   characterCost,
 			CacheReadInputTokenCost: cacheReadInputCost,
 			DefaultVoice:            configuredModelString(d, "default_voice"),
 			ProbeLanguage:           configuredModelString(d, "probe_language"),
@@ -457,15 +469,17 @@ func resourceLiteLLMModelRead(d *schema.ResourceData, m interface{}) error {
 			return fmt.Errorf("failed to set supports_vision: %w", err)
 		}
 	}
-	if modelResp.ModelInfo.InputCostPerCharacter != nil {
-		if err := d.Set("input_cost_per_character", *modelResp.ModelInfo.InputCostPerCharacter); err != nil {
-			return fmt.Errorf("failed to set input_cost_per_character: %w", err)
-		}
+	// Clear stale prices when neither representation exists so Terraform detects drift.
+	character := cmp.Or(modelResp.LiteLLMParams.InputCostPerCharacter, modelResp.ModelInfo.InputCostPerCharacter)
+	cache := cmp.Or(modelResp.LiteLLMParams.CacheReadInputTokenCost, modelResp.ModelInfo.CacheReadInputTokenCost)
+	if err := d.Set("input_cost_per_character", character); err != nil {
+		return fmt.Errorf("failed to set input_cost_per_character: %w", err)
 	}
-	if modelResp.ModelInfo.CacheReadInputTokenCost != nil {
-		if err := d.Set("cache_read_input_cost_per_million_tokens", *modelResp.ModelInfo.CacheReadInputTokenCost*1000000.0); err != nil {
-			return fmt.Errorf("failed to set cache_read_input_cost_per_million_tokens: %w", err)
-		}
+	if cache != nil {
+		*cache *= 1000000.0
+	}
+	if err := d.Set("cache_read_input_cost_per_million_tokens", cache); err != nil {
+		return fmt.Errorf("failed to set cache_read_input_cost_per_million_tokens: %w", err)
 	}
 	if modelResp.ModelInfo.DefaultVoice != nil {
 		if err := d.Set("default_voice", *modelResp.ModelInfo.DefaultVoice); err != nil {
