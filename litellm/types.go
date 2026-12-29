@@ -68,6 +68,8 @@ type OrganizationResponse struct {
 
 // LiteLLMParams represents the parameters for LiteLLM.
 type LiteLLMParams struct {
+	InputCostPerCharacter          *float64               `json:"input_cost_per_character,omitempty"`
+	CacheReadInputTokenCost        *float64               `json:"cache_read_input_token_cost,omitempty"`
 	CustomLLMProvider              string                 `json:"custom_llm_provider"`
 	TPM                            int                    `json:"tpm,omitempty"`
 	RPM                            int                    `json:"rpm,omitempty"`

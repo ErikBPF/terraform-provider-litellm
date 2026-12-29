@@ -100,6 +100,9 @@ func TestCatalogModelCreateSerializesTypedModelInfo(t *testing.T) {
 	if err := createOrUpdateModel(d, NewClient(srv.URL, "test-key", false), false); err != nil {
 		t.Fatalf("create model: %v", err)
 	}
+	if got := request["litellm_params"].(map[string]interface{})["input_cost_per_character"]; got != request["model_info"].(map[string]interface{})["input_cost_per_character"] {
+		t.Errorf("runtime character rate: got %v", got)
+	}
 	got, _ := request["model_info"].(map[string]interface{})
 	for name, want := range catalogModelInfo {
 		if !s04JSONEqual(got[name], want) {
@@ -136,6 +139,9 @@ func TestCatalogModelUpdateSerializesExplicitFalseAndZero(t *testing.T) {
 	if err := createOrUpdateModel(d, NewClient(srv.URL, "test-key", false), true); err != nil {
 		t.Fatalf("update model: %v", err)
 	}
+	if got := request["litellm_params"].(map[string]interface{})["input_cost_per_character"]; got != request["model_info"].(map[string]interface{})["input_cost_per_character"] {
+		t.Errorf("runtime character rate: got %v", got)
+	}
 	got, _ := request["model_info"].(map[string]interface{})
 	for _, name := range []string{"supports_vision", "probe_skip"} {
 		value, exists := got[name]
@@ -151,7 +157,7 @@ func TestCatalogModelUpdateSerializesExplicitFalseAndZero(t *testing.T) {
 	}
 }
 
-func TestCatalogModelReadPreservesTypedMetadataOmittedByAPI(t *testing.T) {
+func TestCatalogModelReadPreservesNonPriceMetadataOmittedByAPI(t *testing.T) {
 	resource := requireCatalogModelSchema(t)
 	requireCatalogFields(t, resource)
 
@@ -180,7 +186,14 @@ func TestCatalogModelReadPreservesTypedMetadataOmittedByAPI(t *testing.T) {
 	if err := resourceLiteLLMModelRead(d, NewClient(srv.URL, "test-key", false)); err != nil {
 		t.Fatalf("read model with omitted metadata: %v", err)
 	}
-	assertCatalogModelInfoState(t, d, "omitted API metadata")
+	for name, want := range catalogModelInfo {
+		if name == "input_cost_per_character" {
+			want = 0.0 // A missing price must cause a new plan.
+		}
+		if got := d.Get(name); !reflect.DeepEqual(got, want) {
+			t.Errorf("omitted %s: got %v, want %v", name, got, want)
+		}
+	}
 }
 
 func TestCatalogModelReadAdoptsAPIPopulatedMetadataWithoutConfigDrift(t *testing.T) {
